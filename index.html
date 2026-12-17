@@ -46,6 +46,16 @@
  </div>
  <p class="muted" id="tfNote">Timeframe confirmation is informational only; actionable signals remain locked pending CXM price validation.</p>
 </section>
+<section class="panel">
+ <h2>Scalping controls</h2>
+ <div class="setting"><label for="maxSpread">Maximum provider spread (price units)</label><input id="maxSpread" type="number" min="0.01" step="0.01" value="0.50"></div>
+ <div class="setting"><label for="dailyLossLimit">Daily paper loss limit (%)</label><input id="dailyLossLimit" type="number" min="0.5" max="10" step="0.5" value="2"></div>
+ <div class="setting"><label for="maxDailyTrades">Maximum paper setups / day</label><input id="maxDailyTrades" type="number" min="1" max="20" step="1" value="5"></div>
+ <div class="setting"><label for="sessionFilter">Session filter (Malaysia time)</label><select id="sessionFilter"><option value="all">All sessions</option><option value="london">London</option><option value="newyork">New York</option><option value="overlap">London + New York overlap</option></select></div>
+ <div class="setting"><label for="newsResume">Resume after news (minutes)</label><input id="newsResume" type="number" min="5" max="180" step="5" value="30"></div>
+ <div class="row"><button id="newsStart" class="smallbtn" type="button">Start manual news pause</button><button id="notifyEnable" class="smallbtn" type="button">Enable notifications</button></div>
+ <p class="muted" id="notifyStatus">Notifications need permission; page must remain active. No server push configured.</p>
+</section>
 <section class="panel scalp-panel">
  <div class="panelhead"><h2>Scalping setup · M1 / M5</h2><span class="pill">PAPER ONLY</span></div>
  <div class="scalp-call" id="scalpSignal">WAIT</div>
