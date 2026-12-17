@@ -46,7 +46,7 @@ function notifyScalp(s){if(s.side==="WAIT"||!s.entry)return;const key=s.side+":"
 function wireScalpControls(){
  $("newsStart").addEventListener("click",()=>{const mins=Math.max(5,Math.min(180,Number($("newsResume").value)||30));localStorage.setItem("alip_news_pause_until",String(Date.now()+mins*60000));refresh();});
  $("notifyEnable").addEventListener("click",async()=>{if(!("Notification"in window)){$("notifyStatus").textContent="Notifications unsupported in this browser.";return;}const p=await Notification.requestPermission();$("notifyStatus").textContent="Notification permission: "+p+". Keep the app open for watch alerts.";});
- ["maxSpread","dailyLossLimit","maxDailyTrades","sessionFilter","newsPause"].forEach(id=>$(id).addEventListener("change",refresh));
+ ["maxSpread","dailyLossLimit","maxDailyTrades","sessionFilter"].forEach(id=>$(id).addEventListener("change",refresh));
 }
 function readHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");}catch(e){return [];}}
 function saveHistory(items){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(items.slice(0,100)));}catch(e){console.warn("History storage unavailable",e);}}
