@@ -1,14 +1,52 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#08130f"><link rel="manifest" href="manifest.json">
-<title>ALIP AI TRADER</title><link rel="stylesheet" href="style.css">
-</head><body>
-<header><div class="brand"><div class="logo">⌁</div><div><b>ALIP AI TRADER</b><small>INTELLIGENT SIGNAL TERMINAL</small></div></div><span class="pill">SIGNAL ONLY</span></header>
+<title>ALIP AI TRADER v0.3</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="brand"><div class="logo">⌁</div><div><b>ALIP AI TRADER</b><small>INTELLIGENT SIGNAL TERMINAL · v0.3</small></div></div><span class="pill">SIGNAL ONLY</span></header>
 <main>
-<section class="hero"><div class="muted">XAUUSD · GOLD</div><div class="price" id="price">Loading…</div><div class="row"><span class="status-dot" id="dot"></span><b id="marketState">Checking market feed</b></div><div class="muted" id="feedMeta">Connecting to Biquote…</div><div class="muted" id="source"></div></section>
-<section class="signal"><div class="muted">LATEST SIGNAL</div><div class="wait" id="signal">WAIT</div><p id="reason">Signal engine is not enabled. This version verifies market data only.</p><div class="grid"><div><small>BID</small><b id="bid">—</b></div><div><small>ASK</small><b id="ask">—</b></div><div><small>SPREAD</small><b id="spread">—</b></div><div><small>QUOTE AGE</small><b id="age">—</b></div></div></section>
-<section class="panel"><div class="panelhead"><h2>M15 candles</h2><button id="refresh" class="smallbtn">Refresh</button></div><div class="muted" id="candleStatus">Loading candle data…</div><div class="candles" id="candles"></div></section>
-<section class="panel"><h2>Signal settings</h2><label>Instrument<select disabled><option>XAUUSD</option></select></label><label>Analysis timeframe<select disabled><option>M15</option></select></label><p class="hint">High-confidence signal rules will only be enabled after fresh quote and candle data are verified against the CXM trading price.</p></section>
-<p class="disclaimer">Data source: Biquote / upstream provider shown in feed. This is not CXM broker pricing. Quotes older than 60 seconds are treated as stale. Market closed or stale data = WAIT. No trade execution or background push alerts are active.</p>
-</main><script src="app.js"></script></body></html>
+<section class="hero">
+ <div class="muted">XAUUSD · GOLD</div><div class="price" id="price">—</div>
+ <div class="row"><span class="status-dot" id="dot"></span><b id="marketState">Checking feed</b></div>
+ <div class="muted" id="feedMeta">Loading live quote…</div><div class="muted" id="source"></div>
+</section>
+<section class="signal">
+ <div class="panelhead"><div class="muted">LATEST SIGNAL · M15</div><span class="pill" id="confidence">— / 100</span></div>
+ <div class="wait" id="signal">WAIT</div><p id="reason">Loading market data and calculating indicators.</p>
+ <div class="grid">
+  <div><small>BIAS</small><b id="bias">—</b></div><div><small>RSI (14)</small><b id="rsi">—</b></div>
+  <div><small>EMA 9 / 21</small><b id="ema">—</b></div><div><small>MACD HIST</small><b id="macd">—</b></div>
+  <div><small>ATR (14)</small><b id="atr">—</b></div><div><small>QUOTE AGE</small><b id="age">—</b></div>
+ </div>
+ <div class="levels">
+  <div><small>ENTRY</small><b id="entry">LOCKED</b></div><div><small>STOP LOSS</small><b id="sl">LOCKED</b></div>
+  <div><small>TAKE PROFIT 1</small><b id="tp1">LOCKED</b></div><div><small>TAKE PROFIT 2</small><b id="tp2">LOCKED</b></div>
+ </div>
+ <p class="warning" id="lockReason">Actionable entries are locked until the market feed is validated against CXM XAUUSDc.</p>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Market data</h2><button id="refresh" class="smallbtn">Refresh</button></div>
+ <div class="grid">
+  <div><small>BID</small><b id="bid">—</b></div><div><small>ASK</small><b id="ask">—</b></div>
+  <div><small>SPREAD</small><b id="spread">—</b></div><div><small>M15 BARS</small><b id="barCount">—</b></div>
+ </div>
+ <div class="muted" id="candleStatus">Waiting for candles…</div>
+</section>
+<section class="panel">
+ <h2>Indicator checklist</h2><div id="checks" class="checks"><div class="check">Waiting for data…</div></div>
+</section>
+<section class="panel">
+ <h2>System settings</h2>
+ <div class="setting"><span>Instrument</span><b>XAUUSD · provider feed</b></div>
+ <div class="setting"><span>Analysis timeframe</span><b>M15</b></div>
+ <div class="setting"><span>Confirmation timeframe</span><b>M5 · not enabled yet</b></div>
+ <div class="setting"><span>Minimum score</span><b>80 / 100</b></div>
+ <div class="setting"><span>Execution</span><b>Signal only · no broker orders</b></div>
+</section>
+<p class="disclaimer">ALIP AI TRADER v0.3 uses transparent, rule-based technical analysis; it is not a predictive AI model. Biquote / upstream ScoreCM pricing is not verified against CXM XAUUSDc. Stale, closed-market, insufficient-history or uncalibrated data always results in WAIT. No actionable entry, background push notification or trade execution is enabled.</p>
+</main>
+<script src="app.js"></script>
+</body></html>

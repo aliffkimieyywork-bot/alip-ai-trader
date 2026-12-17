@@ -1,42 +1,63 @@
 const API="https://biquote.io/api";
 const $=id=>document.getElementById(id);
-const fmt=n=>Number.isFinite(Number(n))?Number(n).toFixed(3):"—";
-function setState(label,color){$("marketState").textContent=label;$("dot").style.background=color;}
-async function loadQuote(){
+const fmt=(n,d=3)=>Number.isFinite(Number(n))?Number(n).toFixed(d):"—";
+const round=(n)=>Math.round(n*10000)/10000;
+function ema(values,period){if(values.length<period)return null;let k=2/(period+1),v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
+function rsi(values,p=14){if(values.length<=p)return null;let g=0,l=0;for(let i=values.length-p;i<values.length;i++){let d=values[i]-values[i-1];if(d>0)g+=d;else l-=d;}if(l===0)return 100;let rs=(g/p)/(l/p);return 100-100/(1+rs);}
+function atr(bars,p=14){if(bars.length<=p)return null;let trs=[];for(let i=1;i<bars.length;i++){let b=bars[i],prev=bars[i-1];trs.push(Math.max(b.high-b.low,Math.abs(b.high-prev.close),Math.abs(b.low-prev.close)));}return trs.slice(-p).reduce((a,b)=>a+b,0)/p;}
+function macdHist(c){let fast=emaSeries(c,12),slow=emaSeries(c,26);let line=fast.map((v,i)=>v===null||slow[i]===null?null:v-slow[i]);let clean=line.filter(v=>v!==null);let sig=ema(clean,9);return clean.length?clean[clean.length-1]-sig:null;}
+function emaSeries(v,p){let out=Array(v.length).fill(null);if(v.length<p)return out;let k=2/(p+1),e=v.slice(0,p).reduce((a,b)=>a+b,0)/p;out[p-1]=e;for(let i=p;i<v.length;i++){e=v[i]*k+e*(1-k);out[i]=e;}return out;}
+function checklist(items){$("checks").innerHTML=items.map(([name,ok,detail])=>`<div class="check">${name}<b>${ok?"PASS":"NO"}</b><div>${detail}</div></div>`).join("");}
+async function getJson(url){let r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}
+async function refresh(){
+ $("signal").textContent="WAIT";$("reason").textContent="Fetching quote and M15 history…";
  try{
-  const r=await fetch(`${API}/XAUUSD?allowStale=true`,{cache:"no-store"});
-  if(!r.ok) throw new Error(`Quote HTTP ${r.status}`);
-  const q=await r.json();
-  const stamp=Date.parse(q.timestamp||q.lastQuoteAt||"");
-  const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):Number(q.quoteAgeSeconds);
-  $("price").textContent=fmt(q.mid ?? ((Number(q.bid)+Number(q.ask))/2));
-  $("bid").textContent=fmt(q.bid);$("ask").textContent=fmt(q.ask);$("spread").textContent=fmt(q.spread);
-  $("age").textContent=Number.isFinite(age)?`${age}s`:"Unknown";
-  $("source").textContent=`Source: ${q.source||"Not specified"} · ${q.timestamp||"No timestamp"}`;
-  const open=String(q.marketState||"").toLowerCase()==="open";
-  const fresh=Number.isFinite(age)&&age<=60&&!q.stale;
-  if(open&&fresh){setState("LIVE QUOTE · DATA FRESH","#55d995");$("feedMeta").textContent="Fresh quote received. Signal engine remains disabled pending broker-price validation.";}
-  else if(!open){setState("MARKET CLOSED · LAST KNOWN PRICE","#e2b85f");$("feedMeta").textContent="No live trading quote while market is closed.";}
-  else {setState("STALE DATA · WAIT","#ed766d");$("feedMeta").textContent="Quote is older than 60 seconds. No signal will be generated.";}
- }catch(e){setState("FEED ERROR · WAIT","#ed766d");$("feedMeta").textContent=e.message;$("price").textContent="—";}
+  const [q,data]=await Promise.all([getJson(`${API}/XAUUSD?allowStale=true`),getJson(`${API}/XAUUSD/ohlc?interval=15m&limit=200`)]);
+  const bars=(data.bars||[]).filter(b=>[b.open,b.high,b.low,b.close].every(v=>Number.isFinite(Number(v)))).map(b=>({open:+b.open,high:+b.high,low:+b.low,close:+b.close,openTime:b.openTime,isOpen:!!b.isOpen})).sort((a,b)=>Date.parse(a.openTime)-Date.parse(b.openTime));
+  const stamp=Date.parse(q.timestamp||q.lastQuoteAt||"");const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):Infinity;
+  const bid=+q.bid,ask=+q.ask,mid=Number.isFinite(+q.mid)?+q.mid:(bid+ask)/2;
+  $("price").textContent=fmt(mid);$("bid").textContent=fmt(bid);$("ask").textContent=fmt(ask);$("spread").textContent=fmt(q.spread);$("age").textContent=Number.isFinite(age)?age+"s":"Unknown";
+  $("source").textContent=`Source: ${q.source||"Unknown"} · ${q.timestamp||"No timestamp"}`;
+  const marketOpen=String(q.marketState||"").toLowerCase()==="open";
+  const fresh=age<=60&&!q.stale&&Number.isFinite(mid);
+  $("marketState").textContent=marketOpen&&fresh?"LIVE QUOTE · DATA FRESH":!marketOpen?"MARKET CLOSED · LAST KNOWN PRICE":"STALE DATA · WAIT";
+  $("dot").style.background=marketOpen&&fresh?"#55d995":"#e2b85f";
+  $("feedMeta").textContent=marketOpen&&fresh?"Fresh provider quote received. Broker calibration still required.":"No actionable signal from stale or closed-market data.";
+  $("barCount").textContent=bars.length;
+  $("candleStatus").textContent=`${bars.length} M15 bars received · ${bars.filter(b=>!b.isOpen).length} closed bars`;
+  // Exclude currently forming candle from indicator calculations.
+  const closed=bars.filter(b=>!b.isOpen);const closes=closed.map(b=>b.close);
+  if(closed.length<60)throw Error(`Need at least 60 closed M15 candles; received ${closed.length}.`);
+  const e9=ema(closes,9),e21=ema(closes,21),e50=ema(closes,50),rv=rsi(closes,14),av=atr(closed,14),mh=macdHist(closes);
+  $("rsi").textContent=fmt(rv,1);$("ema").textContent=`${fmt(e9)} / ${fmt(e21)}`;$("macd").textContent=fmt(mh,4);$("atr").textContent=fmt(av,3);
+  const bullish=e9>e21&&e21>e50,bearish=e9<e21&&e21<e50;
+  const macdUp=mh>0,macdDown=mh<0,rsiBull=rv>=50&&rv<=68,rsiBear=rv<=50&&rv>=32;
+  const last=closed[closed.length-1],prev=closed[closed.length-2];
+  const bullCandle=last.close>last.open&&last.close>prev.high;
+  const bearCandle=last.close<last.open&&last.close<prev.low;
+  const bias=bullish?"BULLISH":bearish?"BEARISH":"MIXED";$("bias").textContent=bias;
+  const buyScore=(bullish?30:0)+(macdUp?20:0)+(rsiBull?20:0)+(bullCandle?30:0);
+  const sellScore=(bearish?30:0)+(macdDown?20:0)+(rsiBear?20:0)+(bearCandle?30:0);
+  const side=buyScore>=sellScore?"BUY":"SELL",score=Math.max(buyScore,sellScore);
+  const setup=score>=80;
+  checklist([
+   ["EMA 9 / 21 / 50 alignment",bullish||bearish,bias],
+   ["RSI 14 momentum",rsiBull||rsiBear,fmt(rv,1)],
+   ["MACD histogram",macdUp||macdDown,fmt(mh,4)],
+   ["Closed-candle confirmation",bullCandle||bearCandle,last.close>last.open?"Last closed candle bullish":"Last closed candle bearish"],
+   ["Sufficient history",closed.length>=60,`${closed.length} closed candles`],
+   ["Fresh open-market quote",marketOpen&&fresh,`Quote age ${Number.isFinite(age)?age+"s":"unknown"}`]
+  ]);
+  // Deliberately no trade instructions until the provider feed is calibrated to CXM XAUUSDc.
+  $("confidence").textContent=`${score} / 100`;
+  $("signal").textContent="WAIT";$("signal").style.color="#f5c66b";
+  $("reason").textContent=setup?`${side} setup candidate detected by the rule-based M15 engine (${score}/100). It is NOT an actionable broker signal.`:`No high-score setup. Current directional bias: ${bias}.`;
+  $("entry").textContent=$("sl").textContent=$("tp1").textContent=$("tp2").textContent="LOCKED";
+  $("lockReason").textContent="Actionable entry / SL / TP remain locked: Biquote (upstream ScoreCM) has not been calibrated against CXM XAUUSDc. A fresh quote alone does not prove broker-price equivalence.";
+ }catch(e){
+  $("signal").textContent="WAIT";$("reason").textContent=e.message;$("confidence").textContent="— / 100";
+  $("lockReason").textContent="No actionable levels are available. Fix the data/history issue and validate the feed first.";
+  checklist([["Market data / indicators",false,e.message]]);
+ }
 }
-async function loadCandles(){
- try{
-  const r=await fetch(`${API}/XAUUSD/ohlc?interval=15m&limit=8`,{cache:"no-store"});
-  if(!r.ok) throw new Error(`Candle HTTP ${r.status}`);
-  const data=await r.json();const bars=data.bars||[];
-  $("candles").innerHTML="";
-  bars.slice(0,8).forEach(b=>{
-   const d=document.createElement("div");d.className="candle";
-   const t=new Date(b.openTime).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-   d.innerHTML=`<span>${t}${b.isOpen?" · OPEN":""}</span><b>O ${fmt(b.open)} · H ${fmt(b.high)} · L ${fmt(b.low)} · C ${fmt(b.close)}</b>`;
-   $("candles").appendChild(d);
-  });
-  $("candleStatus").textContent=bars.length?`${bars.length} M15 bars · timestamps in your local time`:"No candle bars returned.";
- }catch(e){$("candleStatus").textContent=`Candle feed error: ${e.message}`;}
-}
-async function refresh(){await Promise.all([loadQuote(),loadCandles()]);}
-$("refresh").addEventListener("click",refresh);
-refresh();
-setInterval(loadQuote,30000);
-setInterval(loadCandles,90000);
+$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);

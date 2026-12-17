@@ -1,13 +1,18 @@
-# ALIP AI TRADER v0.2 — market-data test dashboard
+# ALIP AI TRADER v0.3 — rule-based signal engine
 
-Static mobile PWA frontend that reads Biquote public XAUUSD endpoints:
-- GET https://biquote.io/api/XAUUSD?allowStale=true
-- GET https://biquote.io/api/XAUUSD/ohlc?interval=15m&limit=8
+## Included
+- XAUUSD provider quote and M15 candle fetch.
+- EMA 9/21/50, RSI(14), MACD histogram, ATR(14).
+- Transparent M15 directional setup score (0–100).
+- WAIT-only execution lock until the provider is calibrated against CXM XAUUSDc.
+- Refreshes every 60 seconds.
 
-The app displays bid/ask/mid, spread, source, timestamp, quote age and M15 bars. It treats quotes older than 60 seconds as stale and does not generate trade signals.
+## Data requirements
+The app requests up to 200 M15 bars and requires at least 60 closed candles. If the provider does not return enough history, it will show WAIT with an explanatory message.
 
-Important:
-- Biquote source is upstream ScoreCM.com in the observed sample, not CXM.
-- This is not a broker feed validation or trading signal engine.
-- No push notification or broker execution is implemented.
-- The Twelve Data key is not used by this version and should not be exposed in client code.
+## Important limitations
+- This is a deterministic rule-based technical indicator engine, not a machine-learning predictive AI.
+- Biquote quotes in the user's test were sourced from ScoreCM.com and were not calibrated against CXM XAUUSDc.
+- No actionable entry/SL/TP is generated while broker calibration is unverified.
+- No background push notifications, server-side scheduler, or broker execution is implemented.
+- No API secrets are required in this static frontend. Do not place private API keys in browser JavaScript.
