@@ -212,5 +212,5 @@ async function refresh(){
 $("balance").addEventListener("input",updateRisk);$("riskPct").addEventListener("input",updateRisk);updateRisk();
 $("signalHistory").addEventListener("click",e=>{const b=e.target.closest("button[data-history]");if(b)setOutcome(b.dataset.history,b.dataset.outcome);});
 $("clearHistory").addEventListener("click",()=>{if(confirm("Clear all locally stored signal history?")){localStorage.removeItem(HISTORY_KEY);renderHistory();}});
-renderHistory();
-$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);
+renderHistory();wireScalpControls();
+$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,30000);
