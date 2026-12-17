@@ -72,6 +72,25 @@ function normalizeBars(data){
   .map(b=>({open:+b.open,high:+b.high,low:+b.low,close:+b.close,openTime:b.openTime,isOpen:!!b.isOpen}))
   .sort((a,b)=>Date.parse(a.openTime)-Date.parse(b.openTime));
 }
+function scalpAnalysis(bars,m5Bias,mid,fresh,marketOpen){
+ const closed=bars.filter(b=>!b.isOpen),c=closed.map(b=>b.close);
+ if(closed.length<55)return {side:"WAIT",reason:"Not enough closed M1 candles.",score:0};
+ const e9=ema(c,9),e21=ema(c,21),a=atr(closed,14),last=closed.at(-1),prev=closed.at(-2);
+ const recent=closed.slice(-6,-1);
+ const swingLow=Math.min(...recent.map(x=>x.low)),swingHigh=Math.max(...recent.map(x=>x.high));
+ const bullTrend=e9>e21&&m5Bias==="BULLISH",bearTrend=e9<e21&&m5Bias==="BEARISH";
+ const bullPullback=bullTrend&&prev.low<=e9&&last.close>e9&&last.close>last.open;
+ const bearPullback=bearTrend&&prev.high>=e9&&last.close<e9&&last.close<last.open;
+ const side=bullPullback?"BUY":bearPullback?"SELL":"WAIT";
+ const score=side==="WAIT"?0:80;
+ if(!fresh||!marketOpen)return {side:"WAIT",reason:"Quote stale or market closed. No scalp setup.",score:0};
+ if(side==="WAIT")return {side,reason:"No M1 EMA pullback candle aligned with M5 trend. Avoid chasing price.",score:0};
+ const entry=side==="BUY"?last.high:last.low;
+ const sl=side==="BUY"?swingLow-(a*0.15):swingHigh+(a*0.15);
+ const risk=Math.abs(entry-sl);
+ if(!Number.isFinite(risk)||risk<=0||!a||risk>a*2.5)return {side:"WAIT",reason:"Stop distance invalid or too wide for this M1 setup.",score:0};
+ return {side,reason:"M1 pullback + rejection candle aligned with M5 trend. Trigger only after price breaks the signal candle; paper calculation, not a live instruction.",score,entry,sl,tp1:side==="BUY"?entry+risk:entry-risk,tp2:side==="BUY"?entry+risk*1.5:entry-risk*1.5};
+}
 function timeframeBias(bars){
  const closed=bars.filter(b=>!b.isOpen),c=closed.map(b=>b.close);
  if(closed.length<55)return {bias:"INSUFFICIENT DATA",count:closed.length};
@@ -89,7 +108,7 @@ async function refresh(){
    getJson(`${API}/XAUUSD/ohlc?interval=1h&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message}))
   ]);
   const bars=normalizeBars(data);
-  const m1=m1Result.ok?timeframeBias(normalizeBars(m1Result.data)):{bias:"UNAVAILABLE"};
+  const m1Bars=m1Result.ok?normalizeBars(m1Result.data):[];\n  const m1=m1Result.ok?timeframeBias(m1Bars):{bias:"UNAVAILABLE"};
   const m5=m5Result.ok?timeframeBias(normalizeBars(m5Result.data)):{bias:"UNAVAILABLE"};
   $("tf1").textContent=m1.bias;
   const m15=timeframeBias(bars);
@@ -104,6 +123,16 @@ async function refresh(){
   $("source").textContent=`Source: ${q.source||"Unknown"} · ${q.timestamp||"No timestamp"} · M1: ${m1.bias}`;
   const marketOpen=String(q.marketState||"").toLowerCase()==="open";
   const fresh=age<=60&&!q.stale&&Number.isFinite(mid);
+  const scalp=scalpAnalysis(m1Bars,m5.bias,mid,fresh,marketOpen);
+  $("scalpSignal").textContent=scalp.side==="WAIT"?"WAIT":scalp.side+" WATCH";
+  $("scalpSignal").style.color=scalp.side==="BUY"?"#66e5a8":scalp.side==="SELL"?"#ff9b91":"#f5c66b";
+  $("scalpReason").textContent=scalp.reason;
+  $("scalpScore").textContent=scalp.score?scalp.score+"/100":"—";
+  $("scalpTrend").textContent="M1 "+m1.bias+" / M5 "+m5.bias;
+  $("scalpEntry").textContent=scalp.entry?fmt(scalp.entry):"—";
+  $("scalpSL").textContent=scalp.sl?fmt(scalp.sl):"—";
+  $("scalpTP1").textContent=scalp.tp1?fmt(scalp.tp1):"—";
+  $("scalpTP2").textContent=scalp.tp2?fmt(scalp.tp2):"—";
   $("marketState").textContent=marketOpen&&fresh?"LIVE QUOTE · DATA FRESH":!marketOpen?"MARKET CLOSED · LAST KNOWN PRICE":"STALE DATA · WAIT";
   $("dot").style.background=marketOpen&&fresh?"#55d995":"#e2b85f";
   $("feedMeta").textContent=marketOpen&&fresh?"Fresh provider quote received. Broker calibration still required.":"No actionable signal from stale or closed-market data.";
