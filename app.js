@@ -6,6 +6,35 @@ function rsi(values,p=14){if(values.length<=p)return null;let g=0,l=0;for(let i=
 function atr(bars,p=14){if(bars.length<=p)return null;let trs=[];for(let i=1;i<bars.length;i++){let b=bars[i],prev=bars[i-1];trs.push(Math.max(b.high-b.low,Math.abs(b.high-prev.close),Math.abs(b.low-prev.close)));}return trs.slice(-p).reduce((a,b)=>a+b,0)/p;}
 function emaSeries(v,p){let out=Array(v.length).fill(null);if(v.length<p)return out;let k=2/(p+1),e=v.slice(0,p).reduce((a,b)=>a+b,0)/p;out[p-1]=e;for(let i=p;i<v.length;i++){e=v[i]*k+e*(1-k);out[i]=e;}return out;}
 function macdHist(c){let fast=emaSeries(c,12),slow=emaSeries(c,26);let line=fast.map((v,i)=>v===null||slow[i]===null?null:v-slow[i]);let clean=line.filter(v=>v!==null);let sig=ema(clean,9);return clean.length?clean[clean.length-1]-sig:null;}
+function pivots(bars){
+ const highs=[],lows=[];
+ for(let i=2;i<bars.length-2;i++){
+  const b=bars[i],w=bars.slice(i-2,i+3);
+  if(w.every(x=>b.high>=x.high)&&w.some(x=>b.high>x.high))highs.push({price:b.high,index:i});
+  if(w.every(x=>b.low<=x.low)&&w.some(x=>b.low<x.low))lows.push({price:b.low,index:i});
+ }
+ return {highs,lows};
+}
+function marketStructure(bars){
+ const p=pivots(bars),h=p.highs.slice(-2),l=p.lows.slice(-2);
+ let structure="RANGE / UNCLEAR";
+ if(h.length===2&&l.length===2){
+  if(h[1].price>h[0].price&&l[1].price>l[0].price)structure="HH + HL · BULLISH";
+  else if(h[1].price<h[0].price&&l[1].price<l[0].price)structure="LH + LL · BEARISH";
+  else structure="MIXED STRUCTURE";
+ }
+ const last=bars[bars.length-1],prev=bars[bars.length-2];
+ const priorHigh=h.length?h[h.length-1].price:null,priorLow=l.length?l[l.length-1].price:null;
+ let event="NONE";
+ if(priorHigh!==null&&last.close>priorHigh&&prev.close<=priorHigh)event="BULLISH BREAKOUT";
+ else if(priorLow!==null&&last.close<priorLow&&prev.close>=priorLow)event="BEARISH BREAKDOWN";
+ return {structure,high:h.length?h[1].price:null,low:l.length?l[1].price:null,resistance:p.highs.length?p.highs[p.highs.length-1].price:null,support:p.lows.length?p.lows[p.lows.length-1].price:null,event};
+}
+function updateRisk(){
+ const bal=Math.max(0,Number($("balance").value)||0),pct=Math.max(0,Number($("riskPct").value)||0),risk=bal*pct/100;
+ $("riskCash").textContent=risk.toFixed(2)+" USC";
+ $("riskUsd").textContent="$"+(risk/100).toFixed(2);
+}
 function checklist(items){$("checks").innerHTML=items.map(([name,ok,detail])=>`<div class="check">${name}<b>${ok?"PASS":"NO"}</b><div>${detail}</div></div>`).join("");}
 async function getJson(url){let r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}
 function normalizeBars(data){
@@ -54,24 +83,36 @@ async function refresh(){
   const bullish=e9>e21&&e21>e50,bearish=e9<e21&&e21<e50;
   const macdUp=mh>0,macdDown=mh<0,rsiBull=rv>=50&&rv<=68,rsiBear=rv<=50&&rv>=32;
   const last=closed[closed.length-1],prev=closed[closed.length-2];
+  const ms=marketStructure(closed);
+  $("structure").textContent=ms.structure;
+  $("swingHigh").textContent=fmt(ms.high);
+  $("swingLow").textContent=fmt(ms.low);
+  $("resistance").textContent=fmt(ms.resistance);
+  $("support").textContent=fmt(ms.support);
+  $("breakRetest").textContent=ms.event;
+  $("structureNote").textContent=ms.event==="NONE"?"No confirmed close-through of the latest confirmed swing level.":"A close-through was detected; a retest is NOT yet confirmed.";
   const bullCandle=last.close>last.open&&last.close>prev.high;
   const bearCandle=last.close<last.open&&last.close<prev.low;
   const bias=bullish?"BULLISH":bearish?"BEARISH":"MIXED";$("bias").textContent=bias;
   const buyScore=(bullish?30:0)+(macdUp?20:0)+(rsiBull?20:0)+(bullCandle?30:0);
   const sellScore=(bearish?30:0)+(macdDown?20:0)+(rsiBear?20:0)+(bearCandle?30:0);
   const side=buyScore>=sellScore?"BUY":"SELL",score=Math.max(buyScore,sellScore);
+  const emaPass=bullish||bearish;
+  const rsiPass=bullish?rsiBull:bearish?rsiBear:false;
+  const macdPass=bullish?macdUp:bearish?macdDown:false;
+  const candlePass=bullish?bullCandle:bearish?bearCandle:false;
   checklist([
-   ["EMA 9 / 21 / 50 alignment",bullish||bearish,bias],
-   ["RSI 14 momentum",rsiBull||rsiBear,fmt(rv,1)],
-   ["MACD histogram",macdUp||macdDown,fmt(mh,4)],
-   ["Closed-candle confirmation",bullCandle||bearCandle,last.close>last.open?"Last closed candle bullish":"Last closed candle bearish"],
-   ["Sufficient history",closed.length>=60,`${closed.length} closed candles`],
-   ["Fresh open-market quote",marketOpen&&fresh,`Quote age ${Number.isFinite(age)?age+"s":"unknown"}`]
-  ]);
-  $("confidence").textContent=`${score} / 100`;
+   ["EMA 9 / 21 / 50 directional alignment",emaPass,bias],
+   ["RSI 14 supports M15 direction",rsiPass,"RSI "+fmt(rv,1)+" · bullish 50–68 / bearish 32–50"],
+   ["MACD supports M15 direction",macdPass,"Histogram "+fmt(mh,4)+" · direction "+bias],
+   ["Closed candle confirms M15 direction",candlePass,last.close>last.open?"Last closed candle bullish":"Last closed candle bearish"],
+   ["M5 / M15 / H1 trend alignment",aligned,"M5 "+m5.bias+" · M15 "+m15.bias+" · H1 "+h1.bias],
+   ["Sufficient history",closed.length>=60,closed.length+" closed M15 candles"],
+   ["Fresh open-market quote",marketOpen&&fresh,"Quote age "+(Number.isFinite(age)?age+"s":"unknown")]
+  ]);  $("confidence").textContent=`${score} / 100`;
   $("signal").textContent="WAIT";$("signal").style.color="#f5c66b";
   $("reason").textContent=score>=80?`${side} setup candidate detected (${score}/100), but not an actionable broker signal.`:`No high-score setup. Current directional bias: ${bias}.`;
-  $("entry").textContent=$("sl").textContent=$("tp1").textContent=$("tp2").textContent="LOCKED";
+  $("entry").textContent=$("sl").textContent=$("tp1").textContent=$("tp2").textContent=$("tp3").textContent="LOCKED";
   $("lockReason").textContent="Actionable entry / SL / TP remain locked: Biquote upstream ScoreCM pricing has not been calibrated against CXM XAUUSDc.";
  }catch(e){
   $("signal").textContent="WAIT";$("reason").textContent=e.message;$("confidence").textContent="— / 100";
@@ -79,4 +120,4 @@ async function refresh(){
   checklist([["Market data / indicators",false,e.message]]);
  }
 }
-$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);
+$("balance").addEventListener("input",updateRisk);$("riskPct").addEventListener("input",updateRisk);updateRisk();\n$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);
