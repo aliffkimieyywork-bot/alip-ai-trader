@@ -35,6 +35,40 @@ function updateRisk(){
  $("riskCash").textContent=risk.toFixed(2)+" USC";
  $("riskUsd").textContent="$"+(risk/100).toFixed(2);
 }
+
+const SETTINGS_KEY="alip_terminal_settings_v1";
+const DEFAULT_SETTINGS={maxQuoteAge:30,minScalpScore:80,refreshSeconds:30,maxCandleRange:2.5,riskPct:0.5,accountMode:"cent",soundAlerts:"off",maxSpread:0.5,dailyLossLimit:2,maxDailyTrades:5,sessionFilter:"all",newsResume:30};
+let refreshTimer=null;
+function loadTerminalSettings(){
+ let saved={};try{saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")||{};}catch(e){}
+ const cfg={...DEFAULT_SETTINGS,...saved};
+ Object.entries(cfg).forEach(([k,v])=>{const el=$(k);if(el)el.value=String(v);});
+ $("balance").value=$("balance").value||"1600";
+ updateRisk();
+}
+function saveTerminalSettings(){
+ const cfg={};Object.keys(DEFAULT_SETTINGS).forEach(k=>{const el=$(k);if(el)cfg[k]=el.value;});
+ cfg.maxQuoteAge=Math.max(5,Math.min(300,Number(cfg.maxQuoteAge)||30));
+ cfg.minScalpScore=Math.max(80,Math.min(100,Number(cfg.minScalpScore)||80));
+ cfg.refreshSeconds=[15,30,60].includes(Number(cfg.refreshSeconds))?Number(cfg.refreshSeconds):30;
+ cfg.maxCandleRange=Math.max(0.5,Math.min(3,Number(cfg.maxCandleRange)||2.5));
+ cfg.riskPct=Math.max(0.1,Math.min(2,Number(cfg.riskPct)||0.5));
+ cfg.maxSpread=Math.max(0.01,Number(cfg.maxSpread)||0.5);
+ cfg.dailyLossLimit=Math.max(0.5,Math.min(10,Number(cfg.dailyLossLimit)||2));
+ cfg.maxDailyTrades=Math.max(1,Math.min(20,Number(cfg.maxDailyTrades)||5));
+ try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(cfg));$("settingsStatus").textContent="All settings saved on this device."; }catch(e){$("settingsStatus").textContent="Unable to save settings in this browser.";}
+ updateRisk();scheduleRefresh();
+}
+function scheduleRefresh(){
+ if(refreshTimer)clearInterval(refreshTimer);
+ const secs=Math.max(15,Math.min(60,Number($("refreshSeconds").value)||30));
+ refreshTimer=setInterval(refresh,secs*1000);
+}
+function wireTerminalSettings(){
+ $("saveTerminalSettings").addEventListener("click",saveTerminalSettings);
+ $("resetTerminalSettings").addEventListener("click",()=>{if(confirm("Reset all ALIP terminal settings to safe defaults?")){localStorage.removeItem(SETTINGS_KEY);loadTerminalSettings();$("settingsStatus").textContent="Safe defaults restored.";scheduleRefresh();}});
+}
+
 const HISTORY_KEY="alip_ai_trader_signal_history_v1";
 const DAILY_KEY="alip_ai_trader_daily_v1";
 let lastNotifiedScalp="";
@@ -133,7 +167,7 @@ function scalpAnalysis(bars,m5Bias,mid,fresh,marketOpen){
  const entry=side==="BUY"?last.high:last.low;
  const sl=side==="BUY"?swingLow-(a*0.15):swingHigh+(a*0.15);
  const risk=Math.abs(entry-sl);
- if(!Number.isFinite(risk)||risk<=0||!a||risk>a*2.5)return {side:"WAIT",reason:"Stop distance invalid or too wide for this M1 setup.",score:0};
+ if(!Number.isFinite(risk)||risk<=0||!a||risk>a*(Number($("maxCandleRange").value)||2.5))return {side:"WAIT",reason:"Stop distance invalid or too wide for this M1 setup.",score:0};
  return {side,reason:"M1 pullback + rejection candle aligned with M5 trend. Trigger only after price breaks the signal candle; paper calculation, not a live instruction.",score,entry,sl,tp1:side==="BUY"?entry+risk:entry-risk,tp2:side==="BUY"?entry+risk*1.5:entry-risk*1.5};
 }
 function timeframeBias(bars){
@@ -169,7 +203,7 @@ async function refresh(){
   $("source").textContent=`Source: ${q.source||"Unknown"} · ${q.timestamp||"No timestamp"} · M1: ${m1.bias}`;
   latestProviderQuote={bid,ask,spread:Number.isFinite(+q.spread)?+q.spread:(ask-bid),time:Date.now(),timestamp:q.timestamp||null};
   const marketOpen=String(q.marketState||"").toLowerCase()==="open";
-  const fresh=age<=60&&!q.stale&&Number.isFinite(mid);
+  const fresh=age<=(Number($("maxQuoteAge").value)||30)&&!q.stale&&Number.isFinite(mid);
   const scalp=scalpAnalysis(m1Bars,m5.bias,mid,fresh,marketOpen);
   const spreadValue=Number.isFinite(+q.spread)?+q.spread:(ask-bid);
   const spreadOK=Number.isFinite(spreadValue)&&spreadValue<=Number($("maxSpread").value||0.5);
@@ -181,6 +215,7 @@ async function refresh(){
   $("dailyGate").textContent=dailyOK?"PASS":"LIMIT REACHED";
   const scalpAllowed=spreadOK&&sessionOK&&newsOK&&dailyOK;
   if(!scalpAllowed){scalp.side="WAIT";scalp.entry=null;scalp.sl=null;scalp.tp1=null;scalp.tp2=null;scalp.reason="Setup blocked by spread/session/news/daily risk guard.";}
+  if(scalp.score<(Number($("minScalpScore").value)||80)){scalp.side="WAIT";scalp.entry=null;scalp.sl=null;scalp.tp1=null;scalp.tp2=null;scalp.reason="Setup score is below your minimum threshold.";}
   notifyScalp(scalp);
   if(scalp.side!=="WAIT"&&scalp.entry){
    const m1last=m1Bars.filter(b=>!b.isOpen).at(-1);
@@ -250,5 +285,5 @@ async function refresh(){
 $("balance").addEventListener("input",updateRisk);$("riskPct").addEventListener("input",updateRisk);updateRisk();
 $("signalHistory").addEventListener("click",e=>{const b=e.target.closest("button[data-history]");if(b)setOutcome(b.dataset.history,b.dataset.outcome);});
 $("clearHistory").addEventListener("click",()=>{if(confirm("Clear all locally stored signal history?")){localStorage.removeItem(HISTORY_KEY);renderHistory();}});
-renderHistory();wireScalpControls();wireCalibration();
-$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,30000);
+loadTerminalSettings();renderHistory();wireScalpControls();wireCalibration();wireTerminalSettings();
+$("refresh").addEventListener("click",refresh);refresh();scheduleRefresh();
