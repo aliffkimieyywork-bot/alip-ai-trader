@@ -8,13 +8,34 @@ function emaSeries(v,p){let out=Array(v.length).fill(null);if(v.length<p)return 
 function macdHist(c){let fast=emaSeries(c,12),slow=emaSeries(c,26);let line=fast.map((v,i)=>v===null||slow[i]===null?null:v-slow[i]);let clean=line.filter(v=>v!==null);let sig=ema(clean,9);return clean.length?clean[clean.length-1]-sig:null;}
 function checklist(items){$("checks").innerHTML=items.map(([name,ok,detail])=>`<div class="check">${name}<b>${ok?"PASS":"NO"}</b><div>${detail}</div></div>`).join("");}
 async function getJson(url){let r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}
+function normalizeBars(data){
+ return (data.bars||[]).filter(b=>[b.open,b.high,b.low,b.close].every(v=>Number.isFinite(Number(v))))
+  .map(b=>({open:+b.open,high:+b.high,low:+b.low,close:+b.close,openTime:b.openTime,isOpen:!!b.isOpen}))
+  .sort((a,b)=>Date.parse(a.openTime)-Date.parse(b.openTime));
+}
+function timeframeBias(bars){
+ const closed=bars.filter(b=>!b.isOpen),c=closed.map(b=>b.close);
+ if(closed.length<55)return {bias:"INSUFFICIENT DATA",count:closed.length};
+ const e9=ema(c,9),e21=ema(c,21),e50=ema(c,50);
+ return {bias:e9>e21&&e21>e50?"BULLISH":e9<e21&&e21<e50?"BEARISH":"MIXED",count:closed.length};
+}
 async function refresh(){
  $("signal").textContent="WAIT";$("reason").textContent="Fetching quote and M15 history…";
  try{
-  const [q,data]=await Promise.all([getJson(`${API}/XAUUSD?allowStale=true`),getJson(`${API}/XAUUSD/ohlc?interval=15m&limit=200`)]);
-  let bars=(data.bars||[]).filter(b=>[b.open,b.high,b.low,b.close].every(v=>Number.isFinite(Number(v)))).map(b=>({open:+b.open,high:+b.high,low:+b.low,close:+b.close,openTime:b.openTime,isOpen:!!b.isOpen}));
-  // Provider endpoint has returned newest-first bars in testing. Sort oldest-to-newest before all indicator calculations.
-  bars.sort((a,b)=>Date.parse(a.openTime)-Date.parse(b.openTime));
+  const [q,data,m5Result,h1Result]=await Promise.all([
+   getJson(`${API}/XAUUSD?allowStale=true`),
+   getJson(`${API}/XAUUSD/ohlc?interval=15m&limit=200`),
+   getJson(`${API}/XAUUSD/ohlc?interval=5m&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message})),
+   getJson(`${API}/XAUUSD/ohlc?interval=1h&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message}))
+  ]);
+  const bars=normalizeBars(data);
+  const m5=m5Result.ok?timeframeBias(normalizeBars(m5Result.data)):{bias:"UNAVAILABLE"};
+  const m15=timeframeBias(bars);
+  const h1=h1Result.ok?timeframeBias(normalizeBars(h1Result.data)):{bias:"UNAVAILABLE"};
+  $("tf5").textContent=m5.bias;$("tf15").textContent=m15.bias;$("tf60").textContent=h1.bias;
+  const aligned=(m5.bias===m15.bias&&m15.bias===h1.bias&&(m15.bias==="BULLISH"||m15.bias==="BEARISH"));
+  $("tfAlign").textContent=aligned?"ALIGNED":"NOT ALIGNED";
+  $("tfNote").textContent=aligned?"All three timeframe EMA trends agree. This is informational only; CXM price validation is still required.":"Timeframes disagree or one feed is unavailable. No actionable signal is enabled.";
   const stamp=Date.parse(q.timestamp||q.lastQuoteAt||"");const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):Infinity;
   const bid=+q.bid,ask=+q.ask,mid=Number.isFinite(+q.mid)?+q.mid:(bid+ask)/2;
   $("price").textContent=fmt(mid);$("bid").textContent=fmt(bid);$("ask").textContent=fmt(ask);$("spread").textContent=fmt(q.spread);$("age").textContent=Number.isFinite(age)?age+"s":"Unknown";
