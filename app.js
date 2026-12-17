@@ -35,6 +35,31 @@ function updateRisk(){
  $("riskCash").textContent=risk.toFixed(2)+" USC";
  $("riskUsd").textContent="$"+(risk/100).toFixed(2);
 }
+const HISTORY_KEY="alip_ai_trader_signal_history_v1";
+function readHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");}catch(e){return [];}}
+function saveHistory(items){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(items.slice(0,100)));}catch(e){console.warn("History storage unavailable",e);}}
+function renderHistory(){
+ const items=readHistory(),closed=items.filter(x=>x.outcome),wins=closed.filter(x=>x.outcome==="WIN").length,losses=closed.filter(x=>x.outcome==="LOSS").length,be=closed.filter(x=>x.outcome==="BE").length;
+ $("histTotal").textContent=items.length;
+ $("histWins").textContent=wins;
+ $("histLosses").textContent=losses;
+ $("histWinRate").textContent=(wins+losses)>0?(wins/(wins+losses)*100).toFixed(1)+"%":"—";
+ const list=$("signalHistory");
+ if(!items.length){list.innerHTML='<div class="check">No candidates recorded yet. A candidate is logged only when score ≥80 and quote is fresh while market is open.</div>';return;}
+ list.innerHTML=items.slice(0,12).map(x=>'<div class="check"><b>'+x.side+' · '+x.score+'/100</b><div>'+new Date(x.time).toLocaleString()+' · '+x.bias+' · '+x.price+'</div><div>Outcome: '+(x.outcome||"PENDING")+'</div>'+(x.outcome?'':'<div class="history-actions"><button type="button" data-history="'+x.id+'" data-outcome="WIN">WIN</button><button type="button" data-history="'+x.id+'" data-outcome="LOSS">LOSS</button><button type="button" data-history="'+x.id+'" data-outcome="BE">BREAK EVEN</button></div>')+'</div>').join("");
+}
+function recordCandidate(candidate){
+ const items=readHistory();
+ if(items.some(x=>x.id===candidate.id))return;
+ items.unshift({...candidate,outcome:null});
+ saveHistory(items);renderHistory();
+}
+function setOutcome(id,outcome){
+ const items=readHistory(),item=items.find(x=>x.id===id);
+ if(!item||item.outcome)return;
+ item.outcome=outcome;item.reviewedAt=new Date().toISOString();
+ saveHistory(items);renderHistory();
+}
 function checklist(items){$("checks").innerHTML=items.map(([name,ok,detail])=>`<div class="check">${name}<b>${ok?"PASS":"NO"}</b><div>${detail}</div></div>`).join("");}
 async function getJson(url){let r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}
 function normalizeBars(data){
@@ -97,6 +122,9 @@ async function refresh(){
   const buyScore=(bullish?30:0)+(macdUp?20:0)+(rsiBull?20:0)+(bullCandle?30:0);
   const sellScore=(bearish?30:0)+(macdDown?20:0)+(rsiBear?20:0)+(bearCandle?30:0);
   const side=buyScore>=sellScore?"BUY":"SELL",score=Math.max(buyScore,sellScore);
+  if(score>=80&&marketOpen&&fresh&&aligned){
+   recordCandidate({id:(last.openTime||"")+"_M15_"+side,time:new Date().toISOString(),candleTime:last.openTime||null,side,score,bias,price:mid,source:q.source||"unknown",status:"WATCH_ONLY"});
+  }
   const emaPass=bullish||bearish;
   const rsiPass=bullish?rsiBull:bearish?rsiBear:false;
   const macdPass=bullish?macdUp:bearish?macdDown:false;
@@ -121,4 +149,7 @@ async function refresh(){
  }
 }
 $("balance").addEventListener("input",updateRisk);$("riskPct").addEventListener("input",updateRisk);updateRisk();
+$("signalHistory").addEventListener("click",e=>{const b=e.target.closest("button[data-history]");if(b)setOutcome(b.dataset.history,b.dataset.outcome);});
+$("clearHistory").addEventListener("click",()=>{if(confirm("Clear all locally stored signal history?")){localStorage.removeItem(HISTORY_KEY);renderHistory();}});
+renderHistory();
 $("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);
