@@ -1,4 +1,4 @@
-# ALIP AI TRADER v0.5 — rule-based signal terminal
+# ALIP AI TRADER MAX v1.0 — rule-based signal terminal
 
 ## Included
 - Biquote XAUUSD quote and M5/M15/H1 candle history.
@@ -27,3 +27,11 @@
 - Win rate is calculated only from manually reviewed WIN/LOSS outcomes; break-even is excluded.
 - Data is stored in this browser/device localStorage and is not synced across devices or backed up.
 - This journal is not broker-connected and does not prove actual fills, P/L, risk-adjusted returns, profit factor or drawdown.
+
+
+## MAX v1.0 release
+- Adds M1 candle feed and M1 EMA trend readout alongside M5/M15/H1.
+- Adds a 12-second timeout to feed requests to reduce indefinite loading when an upstream endpoint hangs.
+- Keeps M5/M15/H1 as the directional alignment gate; M1 is a fast context readout and does not independently authorize a candidate.
+- Preserves WAIT-only mode, the CXM XAUUSDc validation lock, manual paper journal, and no broker execution.
+- Economic-news calendar is not connected in this release. Check a reliable economic calendar manually and avoid opening trades around high-impact releases.
