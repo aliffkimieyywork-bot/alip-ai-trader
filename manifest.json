@@ -1,0 +1,9 @@
+{
+  "name": "ALIP AI TRADER",
+  "short_name": "ALIP TRADER",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#08130f",
+  "theme_color": "#08130f",
+  "icons": []
+}
