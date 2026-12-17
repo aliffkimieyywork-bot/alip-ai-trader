@@ -2,3 +2,5 @@
 .setting input{width:112px;max-width:42%;background:#081810;color:#edf7f1;border:1px solid #355241;border-radius:7px;padding:7px;font:inherit;text-align:right}.setting label{color:#91a99b;font-size:12px}
 .history-actions{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}.history-actions button{background:#1b3829;color:#bcebd0;border:1px solid #355241;border-radius:7px;padding:6px 9px;font-size:11px}#clearHistory{margin-top:10px}
 .scalp-panel{border-color:#41654e;background:#11251a}.scalp-call{font-size:28px;font-weight:850;color:#f5c66b;margin:8px 0}.scalp-panel .grid div{background:#1a3023}
+
+input[type="checkbox"]{width:22px;max-width:22px;accent-color:#66e5a8}select{background:#081810;color:#edf7f1;border:1px solid #355241;border-radius:7px;padding:7px;max-width:52%}
