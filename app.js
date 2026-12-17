@@ -287,3 +287,6 @@ $("signalHistory").addEventListener("click",e=>{const b=e.target.closest("button
 $("clearHistory").addEventListener("click",()=>{if(confirm("Clear all locally stored signal history?")){localStorage.removeItem(HISTORY_KEY);renderHistory();}});
 loadTerminalSettings();renderHistory();wireScalpControls();wireCalibration();wireTerminalSettings();
 $("refresh").addEventListener("click",refresh);refresh();scheduleRefresh();
+if("serviceWorker" in navigator && location.protocol==="https:"){
+ window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("Offline support unavailable",err)));
+}
