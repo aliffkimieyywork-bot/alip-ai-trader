@@ -36,6 +36,25 @@
  <div class="muted" id="candleStatus">Waiting for candles…</div>
 </section>
 <section class="panel">
+ <h2>CXM XAUUSDc · manual price calibration</h2>
+ <p class="muted">Masukkan BID dan ASK yang sedang dipaparkan dalam MT5 CXM pada masa yang sama dengan quote provider. Setiap rekod disimpan pada peranti ini untuk perbandingan sahaja.</p>
+ <div class="grid">
+  <div class="setting"><label for="cxmBid">CXM MT5 BID</label><input id="cxmBid" type="number" inputmode="decimal" step="0.001" placeholder="Contoh: 3692.650"></div>
+  <div class="setting"><label for="cxmAsk">CXM MT5 ASK</label><input id="cxmAsk" type="number" inputmode="decimal" step="0.001" placeholder="Contoh: 3692.990"></div>
+ </div>
+ <button id="recordCxm" class="smallbtn" type="button">Record synchronized sample</button>
+ <div class="grid">
+  <div><small>CALIBRATION STATUS</small><b id="calStatus">NOT VERIFIED</b></div>
+  <div><small>SAMPLES</small><b id="calCount">0</b></div>
+  <div><small>AVG MID DIFFERENCE</small><b id="calAvg">—</b></div>
+  <div><small>MAX MID DIFFERENCE</small><b id="calMax">—</b></div>
+  <div><small>AVG SPREAD DIFFERENCE</small><b id="calSpread">—</b></div>
+  <div><small>LAST SAMPLE</small><b id="calLast">—</b></div>
+ </div>
+ <p class="warning" id="calNote">Manual comparison only. This does not connect to MT5, prove execution-price equivalence, or unlock signals. Never use these readings as a live-trading clearance.</p>
+ <button id="clearCxm" class="smallbtn" type="button">Clear calibration samples</button>
+</section>
+<section class="panel">
  <h2>Multi-timeframe trend</h2>
  <div class="grid">
   <div><small>M1 DIRECTION</small><b id="tf1">Checking…</b></div>
