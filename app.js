@@ -120,4 +120,5 @@ async function refresh(){
   checklist([["Market data / indicators",false,e.message]]);
  }
 }
-$("balance").addEventListener("input",updateRisk);$("riskPct").addEventListener("input",updateRisk);updateRisk();\n$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);
+$("balance").addEventListener("input",updateRisk);$("riskPct").addEventListener("input",updateRisk);updateRisk();
+$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);
