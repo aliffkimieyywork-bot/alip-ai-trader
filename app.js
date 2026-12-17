@@ -63,7 +63,7 @@ function renderHistory(){
 function recordCandidate(candidate){
  const items=readHistory();
  if(items.some(x=>x.id===candidate.id))return;
- items.unshift({...candidate,outcome:null});
+ items.unshift({...candidate,day:localParts().day,outcome:null});
  saveHistory(items);renderHistory();
 }
 function setOutcome(id,outcome){
@@ -148,6 +148,10 @@ async function refresh(){
   const scalpAllowed=spreadOK&&sessionOK&&newsOK&&dailyOK;
   if(!scalpAllowed){scalp.side="WAIT";scalp.entry=null;scalp.sl=null;scalp.tp1=null;scalp.tp2=null;scalp.reason="Setup blocked by spread/session/news/daily risk guard.";}
   notifyScalp(scalp);
+  if(scalp.side!=="WAIT"&&scalp.entry){
+   const m1last=m1Bars.filter(b=>!b.isOpen).at(-1);
+   if(m1last)recordCandidate({id:(m1last.openTime||"")+ "_M1_"+scalp.side,time:new Date().toISOString(),side:scalp.side,score:scalp.score,bias:"M1/M5 SCALP",price:mid,entry:scalp.entry,sl:scalp.sl,tp1:scalp.tp1,tp2:scalp.tp2,status:"PAPER_WATCH"});
+  }
   $("scalpSignal").textContent=scalp.side==="WAIT"?"WAIT":scalp.side+" WATCH";
   $("scalpSignal").style.color=scalp.side==="BUY"?"#66e5a8":scalp.side==="SELL"?"#ff9b91":"#f5c66b";
   $("scalpReason").textContent=scalp.reason;
