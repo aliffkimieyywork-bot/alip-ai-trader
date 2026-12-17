@@ -18,3 +18,12 @@
 - Risk calculator assumes 100 USC = 1 USD and is informational. Lot size, tick value, contract size, margin and broker volume rules remain unverified.
 - No actionable entry/SL/TP, push notifications, server scheduler, or broker execution is enabled.
 - Never place private API keys in browser JavaScript.
+
+
+## Signal history & paper performance (v0.5.1)
+- Locally stores watch-candidate snapshots only when score is at least 80, quote is fresh, market is open, and M5/M15/H1 trends align.
+- Candidate snapshots are deduplicated by candle timestamp and side.
+- User manually marks each reviewed candidate WIN, LOSS or BREAK EVEN.
+- Win rate is calculated only from manually reviewed WIN/LOSS outcomes; break-even is excluded.
+- Data is stored in this browser/device localStorage and is not synced across devices or backed up.
+- This journal is not broker-connected and does not prove actual fills, P/L, risk-adjusted returns, profit factor or drawdown.
