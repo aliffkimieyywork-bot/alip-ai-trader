@@ -61,7 +61,12 @@ function setOutcome(id,outcome){
  saveHistory(items);renderHistory();
 }
 function checklist(items){$("checks").innerHTML=items.map(([name,ok,detail])=>`<div class="check">${name}<b>${ok?"PASS":"NO"}</b><div>${detail}</div></div>`).join("");}
-async function getJson(url){let r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}
+async function getJson(url,timeoutMs=12000){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{const r=await fetch(url,{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error(`HTTP ${r.status}`);return await r.json();}
+ catch(e){if(e.name==="AbortError")throw Error("Feed request timed out after 12 seconds.");throw e;}
+ finally{clearTimeout(timer);}
+}
 function normalizeBars(data){
  return (data.bars||[]).filter(b=>[b.open,b.high,b.low,b.close].every(v=>Number.isFinite(Number(v))))
   .map(b=>({open:+b.open,high:+b.high,low:+b.low,close:+b.close,openTime:b.openTime,isOpen:!!b.isOpen}))
@@ -76,14 +81,17 @@ function timeframeBias(bars){
 async function refresh(){
  $("signal").textContent="WAIT";$("reason").textContent="Fetching quote and M15 history…";
  try{
-  const [q,data,m5Result,h1Result]=await Promise.all([
+  const [q,data,m1Result,m5Result,h1Result]=await Promise.all([
    getJson(`${API}/XAUUSD?allowStale=true`),
    getJson(`${API}/XAUUSD/ohlc?interval=15m&limit=200`),
+   getJson(`${API}/XAUUSD/ohlc?interval=1m&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message})),
    getJson(`${API}/XAUUSD/ohlc?interval=5m&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message})),
    getJson(`${API}/XAUUSD/ohlc?interval=1h&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message}))
   ]);
   const bars=normalizeBars(data);
+  const m1=m1Result.ok?timeframeBias(normalizeBars(m1Result.data)):{bias:"UNAVAILABLE"};
   const m5=m5Result.ok?timeframeBias(normalizeBars(m5Result.data)):{bias:"UNAVAILABLE"};
+  $("tf1").textContent=m1.bias;
   const m15=timeframeBias(bars);
   const h1=h1Result.ok?timeframeBias(normalizeBars(h1Result.data)):{bias:"UNAVAILABLE"};
   $("tf5").textContent=m5.bias;$("tf15").textContent=m15.bias;$("tf60").textContent=h1.bias;
@@ -93,7 +101,7 @@ async function refresh(){
   const stamp=Date.parse(q.timestamp||q.lastQuoteAt||"");const age=Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):Infinity;
   const bid=+q.bid,ask=+q.ask,mid=Number.isFinite(+q.mid)?+q.mid:(bid+ask)/2;
   $("price").textContent=fmt(mid);$("bid").textContent=fmt(bid);$("ask").textContent=fmt(ask);$("spread").textContent=fmt(q.spread);$("age").textContent=Number.isFinite(age)?age+"s":"Unknown";
-  $("source").textContent=`Source: ${q.source||"Unknown"} · ${q.timestamp||"No timestamp"}`;
+  $("source").textContent=`Source: ${q.source||"Unknown"} · ${q.timestamp||"No timestamp"} · M1: ${m1.bias}`;
   const marketOpen=String(q.marketState||"").toLowerCase()==="open";
   const fresh=age<=60&&!q.stale&&Number.isFinite(mid);
   $("marketState").textContent=marketOpen&&fresh?"LIVE QUOTE · DATA FRESH":!marketOpen?"MARKET CLOSED · LAST KNOWN PRICE":"STALE DATA · WAIT";
