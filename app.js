@@ -108,7 +108,8 @@ async function refresh(){
    getJson(`${API}/XAUUSD/ohlc?interval=1h&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message}))
   ]);
   const bars=normalizeBars(data);
-  const m1Bars=m1Result.ok?normalizeBars(m1Result.data):[];\n  const m1=m1Result.ok?timeframeBias(m1Bars):{bias:"UNAVAILABLE"};
+  const m1Bars=m1Result.ok?normalizeBars(m1Result.data):[];
+  const m1=m1Result.ok?timeframeBias(m1Bars):{bias:"UNAVAILABLE"};
   const m5=m5Result.ok?timeframeBias(normalizeBars(m5Result.data)):{bias:"UNAVAILABLE"};
   $("tf1").textContent=m1.bias;
   const m15=timeframeBias(bars);
