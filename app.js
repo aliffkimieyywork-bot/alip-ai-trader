@@ -36,6 +36,18 @@ function updateRisk(){
  $("riskUsd").textContent="$"+(risk/100).toFixed(2);
 }
 const HISTORY_KEY="alip_ai_trader_signal_history_v1";
+const DAILY_KEY="alip_ai_trader_daily_v1";
+let lastNotifiedScalp="";
+function localParts(){const d=new Date();return {hour:Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kuala_Lumpur",hour:"2-digit",hourCycle:"h23"}).format(d)),minute:Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kuala_Lumpur",minute:"2-digit"}).format(d)),day:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kuala_Lumpur"}).format(d)};}
+function sessionAllowed(){const h=localParts().hour,s=$("sessionFilter")?.value||"all";if(s==="london")return h>=15&&h<23;if(s==="newyork")return h>=20||h<5;if(s==="overlap")return h>=20&&h<23;return true;}
+function dailyStats(){const day=localParts().day,items=readHistory().filter(x=>x.day===day),losses=items.filter(x=>x.outcome==="LOSS").length,lossPct=losses*(Number($("riskPct").value)||1);return {count:items.length,lossPct,limit:Number($("dailyLossLimit").value)||2,max:Number($("maxDailyTrades").value)||5};}
+function newsPaused(){const until=Number(localStorage.getItem("alip_news_pause_until")||0);return Date.now()<until;}
+function notifyScalp(s){if(s.side==="WAIT"||!s.entry)return;const key=s.side+":"+s.entry;if(key===lastNotifiedScalp)return;lastNotifiedScalp=key;if("Notification"in window&&Notification.permission==="granted")new Notification("ALIP scalping watch",{body:s.side+" setup · paper only · trigger "+fmt(s.entry)});}
+function wireScalpControls(){
+ $("newsStart").addEventListener("click",()=>{const mins=Math.max(5,Math.min(180,Number($("newsResume").value)||30));localStorage.setItem("alip_news_pause_until",String(Date.now()+mins*60000));refresh();});
+ $("notifyEnable").addEventListener("click",async()=>{if(!("Notification"in window)){$("notifyStatus").textContent="Notifications unsupported in this browser.";return;}const p=await Notification.requestPermission();$("notifyStatus").textContent="Notification permission: "+p+". Keep the app open for watch alerts.";});
+ ["maxSpread","dailyLossLimit","maxDailyTrades","sessionFilter","newsPause"].forEach(id=>$(id).addEventListener("change",refresh));
+}
 function readHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");}catch(e){return [];}}
 function saveHistory(items){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(items.slice(0,100)));}catch(e){console.warn("History storage unavailable",e);}}
 function renderHistory(){
@@ -125,6 +137,17 @@ async function refresh(){
   const marketOpen=String(q.marketState||"").toLowerCase()==="open";
   const fresh=age<=60&&!q.stale&&Number.isFinite(mid);
   const scalp=scalpAnalysis(m1Bars,m5.bias,mid,fresh,marketOpen);
+  const spreadValue=Number.isFinite(+q.spread)?+q.spread:(ask-bid);
+  const spreadOK=Number.isFinite(spreadValue)&&spreadValue<=Number($("maxSpread").value||0.5);
+  const sessionOK=sessionAllowed(),newsOK=!newsPaused(),daily=dailyStats();
+  const dailyOK=daily.count<daily.max&&daily.lossPct<daily.limit;
+  $("spreadGate").textContent=spreadOK?"PASS":"BLOCK";
+  $("sessionGate").textContent=sessionOK?"PASS":"OUTSIDE SESSION";
+  $("newsGate").textContent=newsOK?"CLEAR":"PAUSED";
+  $("dailyGate").textContent=dailyOK?"PASS":"LIMIT REACHED";
+  const scalpAllowed=spreadOK&&sessionOK&&newsOK&&dailyOK;
+  if(!scalpAllowed){scalp.side="WAIT";scalp.entry=null;scalp.sl=null;scalp.tp1=null;scalp.tp2=null;scalp.reason="Setup blocked by spread/session/news/daily risk guard.";}
+  notifyScalp(scalp);
   $("scalpSignal").textContent=scalp.side==="WAIT"?"WAIT":scalp.side+" WATCH";
   $("scalpSignal").style.color=scalp.side==="BUY"?"#66e5a8":scalp.side==="SELL"?"#ff9b91":"#f5c66b";
   $("scalpReason").textContent=scalp.reason;
@@ -160,7 +183,7 @@ async function refresh(){
   const buyScore=(bullish?30:0)+(macdUp?20:0)+(rsiBull?20:0)+(bullCandle?30:0);
   const sellScore=(bearish?30:0)+(macdDown?20:0)+(rsiBear?20:0)+(bearCandle?30:0);
   const side=buyScore>=sellScore?"BUY":"SELL",score=Math.max(buyScore,sellScore);
-  if(score>=80&&marketOpen&&fresh&&aligned){
+  if(score>=80&&marketOpen&&fresh&&aligned&&spreadOK&&sessionOK&&newsOK&&dailyOK){
    recordCandidate({id:(last.openTime||"")+"_M15_"+side,time:new Date().toISOString(),candleTime:last.openTime||null,side,score,bias,price:mid,source:q.source||"unknown",status:"WATCH_ONLY"});
   }
   const emaPass=bullish||bearish;
