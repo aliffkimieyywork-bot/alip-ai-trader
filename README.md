@@ -1,18 +1,13 @@
-# ALIP AI TRADER — starter PWA
+# ALIP AI TRADER v0.2 — market-data test dashboard
 
-This is a mobile-friendly installable web-app starter. It is **not a live trading signal service**.
+Static mobile PWA frontend that reads Biquote public XAUUSD endpoints:
+- GET https://biquote.io/api/XAUUSD?allowStale=true
+- GET https://biquote.io/api/XAUUSD/ohlc?interval=15m&limit=8
 
-## Included
-- Responsive dashboard for iPhone and desktop
-- Signal display placeholders (WAIT)
-- Browser notification permission prompt
-- PWA manifest and service worker
+The app displays bid/ask/mid, spread, source, timestamp, quote age and M15 bars. It treats quotes older than 60 seconds as stale and does not generate trade signals.
 
-## Required before live use
-1. Choose and connect a licensed/reliable XAUUSD market-data provider.
-2. Build a server-side analysis engine with tested signal rules and stale-data checks.
-3. Add a push-notification service (Web Push with VAPID) and subscription storage.
-4. Host over HTTPS and configure the iOS Home Screen installation flow.
-5. Validate CXM Standard Cent contract size, tick value, volume step and stop-level before showing position sizing.
-
-Do not put API keys in browser JavaScript. Never treat a demo signal as executable trading advice.
+Important:
+- Biquote source is upstream ScoreCM.com in the observed sample, not CXM.
+- This is not a broker feed validation or trading signal engine.
+- No push notification or broker execution is implemented.
+- The Twelve Data key is not used by this version and should not be exposed in client code.

@@ -1,17 +1,14 @@
 <!doctype html>
-<html lang="en">
-<head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#08130f"><link rel="manifest" href="manifest.json">
 <title>ALIP AI TRADER</title><link rel="stylesheet" href="style.css">
-</head>
-<body>
+</head><body>
 <header><div class="brand"><div class="logo">⌁</div><div><b>ALIP AI TRADER</b><small>INTELLIGENT SIGNAL TERMINAL</small></div></div><span class="pill">SIGNAL ONLY</span></header>
 <main>
-<section class="hero"><div class="muted">XAUUSD · GOLD</div><div class="price" id="price">—</div><div class="muted" id="feedStatus">No live market feed connected</div></section>
-<section class="signal"><div class="muted">LATEST AI SIGNAL</div><div class="wait" id="signal">WAIT</div><p id="reason">Connect a verified market-data provider to enable real analysis.</p><div class="grid"><div><small>ENTRY</small><b id="entry">—</b></div><div><small>STOP LOSS</small><b id="sl">—</b></div><div><small>TAKE PROFIT 1</small><b id="tp1">—</b></div><div><small>TAKE PROFIT 2</small><b id="tp2">—</b></div><div><small>RISK / REWARD</small><b id="rr">—</b></div><div><small>TIMEFRAME</small><b>M15</b></div></div></section>
-<section class="panel"><h2>Signal preferences</h2><label>Instrument<select id="instrument"><option>XAUUSD</option></select></label><label>Analysis timeframe<select id="tf"><option>M15</option><option>M5</option><option>H1</option></select></label><label>Risk per trade (%)<input id="risk" type="number" min="0.25" max="1" step="0.25" value="1"></label><button id="notify">Enable browser notifications</button><p class="hint" id="notifyStatus">Notifications require browser permission and a deployed push service for background alerts.</p></section>
-<section class="panel"><h2>System status</h2><div class="statusrow"><span>Market data</span><b class="amber">Not connected</b></div><div class="statusrow"><span>AI signal engine</span><b class="amber">Not connected</b></div><div class="statusrow"><span>Push notification server</span><b class="amber">Not connected</b></div></section>
-<p class="disclaimer">Prototype only. No live prices, generated trading signals, broker connection or background alerts are active. Do not trade from placeholder values.</p>
-</main><script src="app.js"></script>
-</body></html>
+<section class="hero"><div class="muted">XAUUSD · GOLD</div><div class="price" id="price">Loading…</div><div class="row"><span class="status-dot" id="dot"></span><b id="marketState">Checking market feed</b></div><div class="muted" id="feedMeta">Connecting to Biquote…</div><div class="muted" id="source"></div></section>
+<section class="signal"><div class="muted">LATEST SIGNAL</div><div class="wait" id="signal">WAIT</div><p id="reason">Signal engine is not enabled. This version verifies market data only.</p><div class="grid"><div><small>BID</small><b id="bid">—</b></div><div><small>ASK</small><b id="ask">—</b></div><div><small>SPREAD</small><b id="spread">—</b></div><div><small>QUOTE AGE</small><b id="age">—</b></div></div></section>
+<section class="panel"><div class="panelhead"><h2>M15 candles</h2><button id="refresh" class="smallbtn">Refresh</button></div><div class="muted" id="candleStatus">Loading candle data…</div><div class="candles" id="candles"></div></section>
+<section class="panel"><h2>Signal settings</h2><label>Instrument<select disabled><option>XAUUSD</option></select></label><label>Analysis timeframe<select disabled><option>M15</option></select></label><p class="hint">High-confidence signal rules will only be enabled after fresh quote and candle data are verified against the CXM trading price.</p></section>
+<p class="disclaimer">Data source: Biquote / upstream provider shown in feed. This is not CXM broker pricing. Quotes older than 60 seconds are treated as stale. Market closed or stale data = WAIT. No trade execution or background push alerts are active.</p>
+</main><script src="app.js"></script></body></html>
