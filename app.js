@@ -38,11 +38,44 @@ function updateRisk(){
 const HISTORY_KEY="alip_ai_trader_signal_history_v1";
 const DAILY_KEY="alip_ai_trader_daily_v1";
 let lastNotifiedScalp="";
+let latestProviderQuote=null;
+const CAL_KEY="alip_cxm_manual_samples_v1";
 function localParts(){const d=new Date();return {hour:Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kuala_Lumpur",hour:"2-digit",hourCycle:"h23"}).format(d)),minute:Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kuala_Lumpur",minute:"2-digit"}).format(d)),day:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kuala_Lumpur"}).format(d)};}
 function sessionAllowed(){const h=localParts().hour,s=$("sessionFilter")?.value||"all";if(s==="london")return h>=15&&h<23;if(s==="newyork")return h>=20||h<5;if(s==="overlap")return h>=20&&h<23;return true;}
 function dailyStats(){const day=localParts().day,items=readHistory().filter(x=>x.day===day),losses=items.filter(x=>x.outcome==="LOSS").length,lossPct=losses*(Number($("riskPct").value)||1);return {count:items.length,lossPct,limit:Number($("dailyLossLimit").value)||2,max:Number($("maxDailyTrades").value)||5};}
 function newsPaused(){const until=Number(localStorage.getItem("alip_news_pause_until")||0);return Date.now()<until;}
 function notifyScalp(s){if(s.side==="WAIT"||!s.entry)return;const key=s.side+":"+s.entry;if(key===lastNotifiedScalp)return;lastNotifiedScalp=key;if("Notification"in window&&Notification.permission==="granted")new Notification("ALIP scalping watch",{body:s.side+" setup · paper only · trigger "+fmt(s.entry)});}
+
+function readCalibration(){try{return JSON.parse(localStorage.getItem(CAL_KEY)||"[]");}catch(e){return [];}}
+function renderCalibration(){
+ const items=readCalibration(),valid=items.filter(x=>Number.isFinite(x.midDiff)&&Number.isFinite(x.spreadDiff));
+ $("calCount").textContent=valid.length;
+ $("calAvg").textContent=valid.length?fmt(valid.reduce((a,x)=>a+x.midDiff,0)/valid.length,3):"—";
+ $("calMax").textContent=valid.length?fmt(Math.max(...valid.map(x=>x.midDiff)),3):"—";
+ $("calSpread").textContent=valid.length?fmt(valid.reduce((a,x)=>a+x.spreadDiff,0)/valid.length,3):"—";
+ $("calLast").textContent=valid.length?new Date(valid[0].time).toLocaleTimeString():"—";
+ $("calStatus").textContent="NOT VERIFIED";
+ $("calNote").textContent=valid.length
+  ? "Collected "+valid.length+" manual comparison(s). Differences are descriptive only; sample timing, slippage, contract specs and execution conditions are not independently verified. Signal levels remain locked."
+  : "No samples yet. Enter the simultaneous CXM MT5 BID/ASK and record a sample. This is a manual diagnostic only; it never unlocks signals.";
+}
+function recordCxmSample(){
+ const bid=Number($("cxmBid").value),ask=Number($("cxmAsk").value),q=latestProviderQuote;
+ if(!Number.isFinite(bid)||!Number.isFinite(ask)||bid<=0||ask<bid){$("calNote").textContent="Masukkan CXM BID dan ASK yang sah (ASK mesti sama atau lebih tinggi daripada BID).";return;}
+ if(!q||!Number.isFinite(q.bid)||!Number.isFinite(q.ask)){$("calNote").textContent="Provider quote belum tersedia. Tekan Refresh dan cuba semula.";return;}
+ const qAge=Date.now()-q.time;
+ if(qAge>10000){$("calNote").textContent="Provider quote lebih 10 saat. Refresh dahulu supaya perbandingan lebih hampir serentak.";return;}
+ const item={time:new Date().toISOString(),cxmBid:bid,cxmAsk:ask,providerBid:q.bid,providerAsk:q.ask,midDiff:Math.abs(((bid+ask)/2)-((q.bid+q.ask)/2)),spreadDiff:Math.abs((ask-bid)-(q.ask-q.bid)),providerAgeMs:qAge};
+ const items=readCalibration();items.unshift(item);
+ try{localStorage.setItem(CAL_KEY,JSON.stringify(items.slice(0,200)));}catch(e){$("calNote").textContent="Unable to save samples on this device.";return;}
+ renderCalibration();
+}
+function wireCalibration(){
+ $("recordCxm").addEventListener("click",recordCxmSample);
+ $("clearCxm").addEventListener("click",()=>{if(confirm("Clear all CXM manual calibration samples on this device?")){localStorage.removeItem(CAL_KEY);renderCalibration();}});
+ renderCalibration();
+}
+
 function wireScalpControls(){
  $("newsStart").addEventListener("click",()=>{const mins=Math.max(5,Math.min(180,Number($("newsResume").value)||30));localStorage.setItem("alip_news_pause_until",String(Date.now()+mins*60000));refresh();});
  $("notifyEnable").addEventListener("click",async()=>{if(!("Notification"in window)){$("notifyStatus").textContent="Notifications unsupported in this browser.";return;}const p=await Notification.requestPermission();$("notifyStatus").textContent="Notification permission: "+p+". Keep the app open for watch alerts.";});
@@ -134,6 +167,7 @@ async function refresh(){
   const bid=+q.bid,ask=+q.ask,mid=Number.isFinite(+q.mid)?+q.mid:(bid+ask)/2;
   $("price").textContent=fmt(mid);$("bid").textContent=fmt(bid);$("ask").textContent=fmt(ask);$("spread").textContent=fmt(q.spread);$("age").textContent=Number.isFinite(age)?age+"s":"Unknown";
   $("source").textContent=`Source: ${q.source||"Unknown"} · ${q.timestamp||"No timestamp"} · M1: ${m1.bias}`;
+  latestProviderQuote={bid,ask,spread:Number.isFinite(+q.spread)?+q.spread:(ask-bid),time:Date.now(),timestamp:q.timestamp||null};
   const marketOpen=String(q.marketState||"").toLowerCase()==="open";
   const fresh=age<=60&&!q.stale&&Number.isFinite(mid);
   const scalp=scalpAnalysis(m1Bars,m5.bias,mid,fresh,marketOpen);
@@ -216,5 +250,5 @@ async function refresh(){
 $("balance").addEventListener("input",updateRisk);$("riskPct").addEventListener("input",updateRisk);updateRisk();
 $("signalHistory").addEventListener("click",e=>{const b=e.target.closest("button[data-history]");if(b)setOutcome(b.dataset.history,b.dataset.outcome);});
 $("clearHistory").addEventListener("click",()=>{if(confirm("Clear all locally stored signal history?")){localStorage.removeItem(HISTORY_KEY);renderHistory();}});
-renderHistory();wireScalpControls();
+renderHistory();wireScalpControls();wireCalibration();
 $("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,30000);
