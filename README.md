@@ -35,3 +35,13 @@
 - Keeps M5/M15/H1 as the directional alignment gate; M1 is a fast context readout and does not independently authorize a candidate.
 - Preserves WAIT-only mode, the CXM XAUUSDc validation lock, manual paper journal, and no broker execution.
 - Economic-news calendar is not connected in this release. Check a reliable economic calendar manually and avoid opening trades around high-impact releases.
+
+
+## Scalping risk-control modules (paper mode)
+- M1/M5 pullback watch candidates are filtered by configurable maximum provider spread, Malaysia-time session windows, manual news pause, and a daily paper setup/loss guard.
+- Session windows use approximate Malaysia local clock blocks: London 15:00–23:00, New York 20:00–05:00, overlap 20:00–23:00. These are simplified fixed windows, not DST-aware exchange calendars.
+- News pause is manual; no economic calendar feed is connected.
+- Browser notification permission can alert while the app page is active. This is not background web push and does not run after the browser/app is closed.
+- Monitor refresh interval is 30 seconds while page is open. No continuous server-side monitor is configured.
+- Dynamic paper SL/TP levels use recent M1 swing extremes with an ATR buffer and 1R / 1.5R targets. These are not validated executable levels.
+- Daily guard counts manually logged candidates and user-marked losses; it is a conservative journal guard, not a broker equity or realized-P/L monitor.
