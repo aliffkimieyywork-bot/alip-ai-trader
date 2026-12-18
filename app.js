@@ -78,7 +78,7 @@ function localParts(){const d=new Date();return {hour:Number(new Intl.DateTimeFo
 function sessionAllowed(){const h=localParts().hour,s=$("sessionFilter")?.value||"all";if(s==="london")return h>=15&&h<23;if(s==="newyork")return h>=20||h<5;if(s==="overlap")return h>=20&&h<23;return true;}
 function dailyStats(){const day=localParts().day,items=readHistory().filter(x=>x.day===day),losses=items.filter(x=>x.outcome==="LOSS").length,lossPct=losses*(Number($("riskPct").value)||1);return {count:items.length,lossPct,limit:Number($("dailyLossLimit").value)||2,max:Number($("maxDailyTrades").value)||5};}
 function newsPaused(){const until=Number(localStorage.getItem("alip_news_pause_until")||0);return Date.now()<until;}
-function notifyScalp(s){if(s.side==="WAIT"||!s.entry)return;const key=s.side+":"+s.entry;if(key===lastNotifiedScalp)return;lastNotifiedScalp=key;if("Notification"in window&&Notification.permission==="granted")new Notification("ALIP scalping watch",{body:s.side+" setup · paper only · trigger "+fmt(s.entry)});}
+function notifyScalp(s){if(s.side==="WAIT"||!s.entry)return;const key=s.side+":"+s.entry;if(key===lastNotifiedScalp)return;lastNotifiedScalp=key;try{if("Notification"in window&&Notification.permission==="granted")new Notification("ALIP scalping watch",{body:s.side+" setup · paper only · trigger "+fmt(s.entry),icon:"./icon.svg"});}catch(e){console.warn("Notification unavailable",e);}}
 
 function readCalibration(){try{return JSON.parse(localStorage.getItem(CAL_KEY)||"[]");}catch(e){return [];}}
 function renderCalibration(){
@@ -211,7 +211,7 @@ async function refresh(){
   const dailyOK=daily.count<daily.max&&daily.lossPct<daily.limit;
   $("spreadGate").textContent=spreadOK?"PASS":"BLOCK";
   $("sessionGate").textContent=sessionOK?"PASS":"OUTSIDE SESSION";
-  $("newsGate").textContent=newsOK?"CLEAR":"PAUSED";
+  $("newsGate").textContent=newsOK?"MANUAL ONLY":"PAUSED";
   $("dailyGate").textContent=dailyOK?"PASS":"LIMIT REACHED";
   const scalpAllowed=spreadOK&&sessionOK&&newsOK&&dailyOK;
   if(!scalpAllowed){scalp.side="WAIT";scalp.entry=null;scalp.sl=null;scalp.tp1=null;scalp.tp2=null;scalp.reason="Setup blocked by spread/session/news/daily risk guard.";}
@@ -230,9 +230,9 @@ async function refresh(){
   $("scalpSL").textContent=scalp.sl?fmt(scalp.sl):"—";
   $("scalpTP1").textContent=scalp.tp1?fmt(scalp.tp1):"—";
   $("scalpTP2").textContent=scalp.tp2?fmt(scalp.tp2):"—";
-  $("marketState").textContent=marketOpen&&fresh?"LIVE QUOTE · DATA FRESH":!marketOpen?"MARKET CLOSED · LAST KNOWN PRICE":"STALE DATA · WAIT";
+  $("marketState").textContent=marketOpen&&fresh?"LIVE PROVIDER QUOTE · NOT CXM":!marketOpen?"MARKET CLOSED · LAST KNOWN PROVIDER PRICE":"STALE PROVIDER DATA · WAIT";
   $("dot").style.background=marketOpen&&fresh?"#55d995":"#e2b85f";
-  $("feedMeta").textContent=marketOpen&&fresh?"Fresh provider quote received. Broker calibration still required.":"No actionable signal from stale or closed-market data.";
+  $("feedMeta").textContent=marketOpen&&fresh?"Fresh third-party provider quote received. Not a CXM broker quote; calibration required.":"No actionable signal from stale or closed-market data.";
   $("barCount").textContent=bars.length;
   $("candleStatus").textContent=`${bars.length} M15 bars received · sorted oldest to newest`;
   const closed=bars.filter(b=>!b.isOpen);const closes=closed.map(b=>b.close);
@@ -279,6 +279,14 @@ async function refresh(){
  }catch(e){
   $("signal").textContent="WAIT";$("reason").textContent=e.message;$("confidence").textContent="— / 100";
   $("lockReason").textContent="No actionable levels are available. Fix the data/history issue and validate the feed first.";
+  latestProviderQuote=null;
+  ["price","bid","ask","spread","age","scalpEntry","scalpSL","scalpTP1","scalpTP2"].forEach(id=>{if($(id))$(id).textContent="—";});
+  ["scalpSignal","signal"].forEach(id=>{if($(id))$(id).textContent="WAIT";});
+  $("scalpReason").textContent="Feed/history error. Previous setup invalidated; wait for a successful refresh.";
+  $("scalpScore").textContent="—";$("scalpTrend").textContent="UNAVAILABLE";
+  $("marketState").textContent="FEED ERROR · WAIT";$("dot").style.background="#e2b85f";
+  $("feedMeta").textContent="Provider data unavailable. No cached quote or old setup may be treated as current.";
+  ["spreadGate","sessionGate","newsGate","dailyGate"].forEach(id=>$(id).textContent="LOCKED");
   checklist([["Market data / indicators",false,e.message]]);
  }
 }
