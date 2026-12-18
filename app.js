@@ -161,7 +161,7 @@ function scalpAnalysis(bars,m5Bias,mid,fresh,marketOpen){
  const bullPullback=bullTrend&&prev.low<=e9&&last.close>e9&&last.close>last.open;
  const bearPullback=bearTrend&&prev.high>=e9&&last.close<e9&&last.close<last.open;
  const side=bullPullback?"BUY":bearPullback?"SELL":"WAIT";
- const score=side==="WAIT"?0:80;
+ const bodyRatio=Math.abs(last.close-last.open)/Math.max(last.high-last.low,0.000001);\n const closePosition=side==="BUY"?(last.close-last.low)/Math.max(last.high-last.low,0.000001):(last.high-last.close)/Math.max(last.high-last.low,0.000001);\n const rangeOK=(last.high-last.low)<=a*1.5;\n const score=side==="WAIT"?0:Math.min(100,60+Math.round(bodyRatio*20)+Math.round(closePosition*10)+(rangeOK?10:0));
  if(!fresh||!marketOpen)return {side:"WAIT",reason:"Quote stale or market closed. No scalp setup.",score:0};
  if(side==="WAIT")return {side,reason:"No M1 EMA pullback candle aligned with M5 trend. Avoid chasing price.",score:0};
  const entry=side==="BUY"?last.high:last.low;
@@ -186,7 +186,7 @@ async function refresh(){
    getJson(`${API}/XAUUSD/ohlc?interval=5m&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message})),
    getJson(`${API}/XAUUSD/ohlc?interval=1h&limit=100`).then(x=>({ok:true,data:x})).catch(e=>({ok:false,error:e.message}))
   ]);
-  const bars=normalizeBars(data);
+  const bars=normalizeBars(data);\n  if(bars.filter(b=>!b.isOpen).length<60)throw Error("Insufficient closed M15 history. Scalping notifications are suppressed.");\n  if(!Number.isFinite(+q.bid)||!Number.isFinite(+q.ask)||+q.ask<+q.bid)throw Error("Provider returned an invalid BID/ASK quote.");
   const m1Bars=m1Result.ok?normalizeBars(m1Result.data):[];
   const m1=m1Result.ok?timeframeBias(m1Bars):{bias:"UNAVAILABLE"};
   const m5=m5Result.ok?timeframeBias(normalizeBars(m5Result.data)):{bias:"UNAVAILABLE"};
