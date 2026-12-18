@@ -1,9 +1,18 @@
 {
   "name": "ALIP AI TRADER",
   "short_name": "ALIP TRADER",
+  "description": "Rule-based XAUUSD market analysis and signal-only terminal.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#08130f",
   "theme_color": "#08130f",
-  "icons": []
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
